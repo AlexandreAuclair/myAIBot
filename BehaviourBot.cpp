@@ -1,9 +1,22 @@
 #include "BehaviourBot.h"
 
-SOrder VerySmartGuy::RunTree()
+cell* VerySmartGuy::getNpcCurrentCell(const STurnData& _turnData) {
+    auto npc = _turnData.npcInfoArray[mNpcIndex];
+    auto result = mBlackboard->cellDetails->find(AxialCoord{ npc.q, npc.r });  
+
+    //vérif à faire ?
+
+    return &result->second;
+}
+
+
+SOrder VerySmartGuy::RunTree(const STurnData& _turnData)
 {
     SOrder o;
-    o.npcUID == 0; /*TODO MOD FOR NPC ID*/
+    //o.npcUID == 0; /*TODO MOD FOR NPC ID*/
+    o.npcUID = _turnData.npcInfoArray[mNpcIndex].uid ; /*TODO MOD FOR NPC ID*/
+    cell* mNpcCell = getNpcCurrentCell(_turnData);
+
     if (IsOnGlobalGoal())
     {
         mLogger->Log("This NPC is on a GlobalGoal");
@@ -13,10 +26,13 @@ SOrder VerySmartGuy::RunTree()
     }
     // NextBranch
     bool doorBranch = true;
+
+    UpdateDoorIfNear(); // vérif avec Sam si ok ou s'il faut la mettre dans la boucle
+
     while (doorBranch)
     {
         doorBranch = IsNearDoor();
-        doorBranch = IsDoorClosed();
+        doorBranch &= IsDoorClosed();
         o.orderType = EOrderType::Interact;
         o.direction = CENTER;
         o.objectUID = 0; /*TODO MOD FOR DOOR ID*/
@@ -25,6 +41,9 @@ SOrder VerySmartGuy::RunTree()
     }
     // NextBranch
     bool onPressurePlateBranch = true;
+
+    UpdatePressurePlateIfNear(); // idem voir sam
+
     while (onPressurePlateBranch)
     {
         onPressurePlateBranch = IsOnPressurePlate();
@@ -144,43 +163,107 @@ SOrder VerySmartGuy::RunTree()
 /// @return L'agent est sur une case glogal goal ou non
 bool VerySmartGuy::IsOnGlobalGoal()
 {
-    return false;
+    return mNpcCell && mNpcCell->type == Goal;
 }
 /// @brief Vérifie si Agent a trouvé un global goal
 /// @return L'agent a trouver un global goal ou non
 bool VerySmartGuy::GlobalGoalFound()
 {
+    for (auto& [coord, c] : *mBlackboard->cellDetails) {
+        if (c.type == Goal && !c.occupy) return true;
+    }
     return false;
 }
 /// @brief Vérifie si Agent a* peut se rendre au global goal
 /// @return L'agent sait comment se rendre au global goal ou non
 bool VerySmartGuy::KnowsPathToGlobalGoal()
 {
-    return false;
+    return mHasPath;
 }
+
+void VerySmartGuy::UpdateDoorIfNear() {
+
+    mNearDoorUID = -1;
+    mNearDoorClosed = false;
+    if (!mNpcCell) return;
+
+    auto checkCell = [&](int q, int r) -> bool {
+        for (auto& [uid, obj] : *mBlackboard->objectDetails) {
+            if (obj.q != q || obj.r != r) continue;
+            for (int k = 0; k < obj.typesSize; k++) {
+                if (static_cast<EObjectType>(obj.types[k]) == Door) {
+                    mNearDoorUID = uid;
+                    mNearDoorClosed = (obj.states[k] == Closed);
+                    return true; // trouvé 
+                }
+            }
+        }
+        return false;
+        };
+
+    if (checkCell(mNpcCell->q, mNpcCell->r)) return;
+    for (auto* v : mNpcCell->voisins) {
+        if (checkCell(v->q, v->r)) return;
+    }
+}
+
+
 /// @brief Vérifie si Agent détecte une porte fermée. DOIT ÊTRE EFFECTUER APRES ISNEARDOOR()
 /// @return Si la porte déterte est fermée
 bool VerySmartGuy::IsDoorClosed()
 {
-    return false;
+    return mNearDoorUID != -1;
 }
 /// @brief Vérifie si Agent est près d’une porte manuelle
 /// @return Retourne si une porte manuelle est proche ou non
 bool VerySmartGuy::IsNearDoor()
 {
-    return false;
+    return mNearDoorClosed;
 }
+
+void VerySmartGuy::UpdatePressurePlateIfNear() {
+
+    mNearPlateUID = -1;
+    mOnPlate = false;
+    if (!mNpcCell) return;
+
+    auto checkCell = [&](int q, int r) -> bool {
+        for (auto& [uid, obj] : *mBlackboard->objectDetails) {
+            if (obj.q != q || obj.r != r) continue;
+            for (int k = 0; k < obj.typesSize; k++) {
+                if (static_cast<EObjectType>(obj.types[k]) == PressurePlate) {
+                    mNearPlateUID = uid;
+                    return true;
+                }
+            }
+        }
+        return false;
+        };
+
+    // la plaque est sur la case du NPC 
+    if (checkCell(mNpcCell->q, mNpcCell->r)) {
+        mOnPlate = true;
+        return; // trouvée 
+    }
+
+    // la plaque est sur une case adjacente
+    for (auto* v : mNpcCell->voisins) {
+        if (checkCell(v->q, v->r)) return; 
+    }
+}
+
+
 /// @brief Vérifie si Agent est près d’une plaque de pression
 /// @return Retourne si une plaque de pression est proche ou non
 bool VerySmartGuy::IsNearPressurePlate()
 {
-    return false;
+    return mNearPlateUID != -1; // vrai sur la plaque ou à côté
 }
 /// @brief Vérifie si la position actuelle du NPC est sur une place de pression
 /// @return Retourne si le NPC se trouve sur une plaque de pression ou non
 bool VerySmartGuy::IsOnPressurePlate()
 {
-    return false;
+    return mOnPlate;
 }
 /// @brief Vérifie si un NPC a besoin d'une activation de plaque de pression
 /// @return Retourne si il y a eu une demande d'activation pour une plaque de pression ou non

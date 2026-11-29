@@ -1,14 +1,26 @@
 #pragma once
 #include "Logger.h"
 #include "Globals.h"
+#include "cell.h"
+#include <unordered_map>
+#include "TurnData.h"
+
+struct Blackboard {
+    std::unordered_map<AxialCoord, cell, AxialCoordHash>* cellDetails = nullptr;
+    std::unordered_map<int, SObjectInfo>* objectDetails = nullptr;
+    std::unordered_map<int, cell*>* goalByUID = nullptr;
+};
+
 
 class VerySmartGuy
 {
 public:
-    VerySmartGuy(Logger *log)
-    {
-        mLogger = log;
-    };
+    VerySmartGuy(Logger* log, Blackboard* blackboard, int npcIndex) // index dans _turnData.npcInfoArray[i]. a voir pr remplacer avec npcUID
+        : mLogger(log), mBlackboard(blackboard), mNpcIndex(npcIndex) {
+    }
+
+    SOrder RunTree(const STurnData& _turnData);
+
     SOrder RunTree();
     bool IsOnGlobalGoal();
     bool GlobalGoalFound();
@@ -30,6 +42,34 @@ public:
     bool DoFreeTile();
     bool DoWallCheck();
 
+    cell* getNpcCurrentCell(const STurnData& _turnData);
+
+
+    int mNpcIndex;
+
 protected:
     Logger *mLogger;
+
+private:
+    Blackboard* mBlackboard;
+
+    // --- Cache ---
+    cell* mNpcCell = nullptr;
+    cell* mGoalCell = nullptr;
+    bool mHasPath = false;
+    cell* mNextStep = nullptr;
+    EHexCellDirection mPathDir = CENTER;
+
+    bool mNearDoorClosed = false;
+    int mNearDoorUID = -1;
+
+    void UpdateDoorIfNear();
+
+    bool mOnPlate = false;
+    int mNearPlateUID = -1;
+
+    void UpdatePressurePlateIfNear();
+
+    bool mNextToWall = false;
+    EHexCellDirection mWallDir = CENTER;
 };
