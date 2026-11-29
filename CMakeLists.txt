@@ -39,6 +39,8 @@ SET( AIBOT_HEADERS
 	MyBotState.h
 	old.h
 	BehaviourBot.h
+	BehaviourTree.h
+	utilities.h
 	
 	#DLL Stuff
 	Interop_API.h	

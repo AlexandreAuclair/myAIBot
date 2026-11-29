@@ -4,6 +4,7 @@
 #include "cell.h"
 #include <unordered_map>
 #include "TurnData.h"
+#include "BehaviourTree.h"
 
 struct Blackboard {
     std::unordered_map<AxialCoord, cell, AxialCoordHash>* cellDetails = nullptr;
@@ -52,6 +53,12 @@ protected:
 
 private:
     Blackboard* mBlackboard;
+
+    //--------- TREE -------
+    void BuildTree(); // construit mRoot une seule fois, dans le constructeur
+
+    std::unique_ptr<BTNode> mRoot;
+    SOrder mOrder{}; // l'arbre écrit dedans via les actions, RunTree le renvoie à la fin
 
     // --- Cache ---
     cell* mNpcCell = nullptr;

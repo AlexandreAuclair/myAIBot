@@ -305,19 +305,30 @@ bool VerySmartGuy::DoMove()
 /// @return Retourne si le NPC a réussi a ne pas se déplacer ou non
 bool VerySmartGuy::DoWait()
 {
-    return false;
+    mOrder.orderType = Move;
+    mOrder.direction = CENTER;
+    return true;
 }
 /// @brief Demande au NPC d'ouvrir la porte a proximité
 /// @return Retourne si l'ouverture de la porte a réussi ou non
 bool VerySmartGuy::DoOpenDoor()
 {
-    return false;
+    mOrder.orderType = Interact;
+    mOrder.direction = CENTER;
+    mOrder.objectUID = mNearDoorUID;
+    mOrder.interactionType = OpenDoor;
+    return true;
 }
 /// @brief Deamnde au NPC d'occuper une tuile dans le world state après son déplacement
 /// @return Est-ce que l'occupation dans le world state a réussi ou non
 bool VerySmartGuy::DoOccupyTile()
 {
-    return false;
+    if (!mNextStep) return false; // pas de chemin connu : échec, le Sequence parent le propage
+    mOrder.orderType = Move;
+    mOrder.direction = mPathDir;
+    DoOccupyTile();
+    DoFreeTile();
+    return true;
 }
 /// @brief Deamnde au NPC de libérer la tuire dans le world state apres son déplacement
 /// @return Est-ce que le NPC a réussi a libérer sa tuile dans le world state ou non
@@ -330,4 +341,114 @@ bool VerySmartGuy::DoFreeTile()
 bool VerySmartGuy::DoWallCheck()
 {
     return false;
+}
+
+
+// ------ TREE -------------
+VerySmartGuy::VerySmartGuy(Logger* log, Blackboard* blackboard, int npcIndex)
+    : mLogger(log), mBlackboard(blackboard), mNpcIndex(npcIndex)
+{
+    BuildTree();
+}
+
+void VerySmartGuy::BuildTree() {
+    auto Cond = [this](bool (VerySmartGuy::* fn)()) {
+        return std::make_unique<ConditionNode>([this, fn]() { return (this->*fn)(); });
+        };
+    auto Act = [this](bool (VerySmartGuy::* fn)()) {
+        return std::make_unique<ActionNode>([this, fn]() { return (this->*fn)(); });
+        };
+
+    // Sous-arbre générique "avancer si possible, sinon attendre" — réutilisé 4 fois dans le graphe
+    auto MoveOrWait = [&](bool useExplore) {
+        return MakeSelector(
+            MakeSequence(
+                Cond(&VerySmartGuy::IsNextTileFree),
+                useExplore ? Act(&VerySmartGuy::DoExplore) : Act(&VerySmartGuy::DoMove),
+                Act(&VerySmartGuy::DoOccupyTile),
+                Act(&VerySmartGuy::DoFreeTile)
+            ),
+            Act(&VerySmartGuy::DoWait)
+        );
+        };
+
+    // Branche 1 : IsOnGoal?
+    auto onGoalBranch = MakeSequence(
+        Cond(&VerySmartGuy::IsOnGlobalGoal),
+        Act(&VerySmartGuy::DoWait)
+    );
+
+    // Branche 2 : porte — IsNearDoor? -> IsDoorClosed? -> OpenDoor
+    auto doorBranch = MakeSequence(
+        Cond(&VerySmartGuy::IsNearDoor),
+        Cond(&VerySmartGuy::IsDoorClosed),
+        Act(&VerySmartGuy::DoOpenDoor)
+    );
+
+    // Branche 3 : sur la plaque — IsOnPressurePlate? -> [besoin? Wait : avancer]
+    auto plateOnBranch = MakeSequence(
+        Cond(&VerySmartGuy::IsOnPressurePlate),
+        MakeSelector(
+            MakeSequence(Cond(&VerySmartGuy::IsPressurePlateNeeded), Act(&VerySmartGuy::DoWait)),
+            MoveOrWait(false)
+        )
+    );
+
+    // Branche 4 : chercher la plaque — IsPressurePlateNeeded? -> IsNearPressurePlate? -> avancer
+    auto plateSeekBranch = MakeSequence(
+        Cond(&VerySmartGuy::IsPressurePlateNeeded),
+        Cond(&VerySmartGuy::IsNearPressurePlate),
+        MoveOrWait(false)
+    );
+
+    // Branche 5 : but connu — GlobalGoalFound? -> [chemin connu ? avancer : Wait]
+    auto goalKnownBranch = MakeSequence(
+        Cond(&VerySmartGuy::GlobalGoalFound),
+        MakeSelector(
+            MakeSequence(Cond(&VerySmartGuy::KnowsPathToGlobalGoal), MoveOrWait(false)),
+            Act(&VerySmartGuy::DoWait)
+        )
+    );
+
+    // Branche 6 : exploration — !MapFullyExplored? -> avancer (Explore)
+    auto exploreBranch = MakeSequence(
+        MakeInverter(Cond(&VerySmartGuy::IsMapFullyExplored)), // correctif du point 2
+        MoveOrWait(true)
+    );
+
+    // Branche 7 : mur — IsNextToWall? -> [!IsWallAlreadyChecked? -> CheckWall : avancer]
+    auto wallBranch = MakeSequence(
+        Cond(&VerySmartGuy::IsNextToWall),
+        MakeSelector(
+            MakeSequence(MakeInverter(Cond(&VerySmartGuy::IsWallAlreadyChecked)), Act(&VerySmartGuy::DoWallCheck)),
+            MoveOrWait(false)
+        )
+    );
+
+    mRoot = MakeSelector(
+        std::move(onGoalBranch),
+        std::move(doorBranch),
+        std::move(plateOnBranch),
+        std::move(plateSeekBranch),
+        std::move(goalKnownBranch),
+        std::move(exploreBranch),
+        std::move(wallBranch),
+        Act(&VerySmartGuy::DoWait) // filet de sécurité : le Selector racine ne peut jamais échouer
+    );
+}
+
+SOrder VerySmartGuy::RunTree(const STurnData& _turnData)
+{
+    mOrder = SOrder{};
+    mOrder.npcUID = _turnData.npcInfoArray[mNpcIndex].uid;
+
+    mNpcCell = getNpcCurrentCell(_turnData);
+    //ComputeDoorContext();
+    UpdateDoorIfNear();
+   // ComputePlateContext();
+    UpdatePressurePlateIfNear();
+    // ... calcul de mGoalCell / mHasPath / mNextStep / mPathDir, comme avant ...
+
+    mRoot->Tick(); // parcourt l'arbre ; la première action exécutée remplit mOrder
+    return mOrder;
 }
