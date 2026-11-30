@@ -37,7 +37,10 @@ SET( AIBOT_HEADERS
 	#Mes fichiers
 	cell.h
 	MyBotState.h
-	
+
+	BehaviourBot.h
+	utilities.h
+	BehaviourTree.h
 	#DLL Stuff
 	Interop_API.h	
 	stdafx.h
@@ -52,6 +55,7 @@ SET( AIBOT_SRC
 	MyBotLogic.cpp
 	#Mes fichiers
 	MyBotState.cpp
+	BehaviourBot.cpp
 
 	#DLL Stuff
 	dllmain.cpp
