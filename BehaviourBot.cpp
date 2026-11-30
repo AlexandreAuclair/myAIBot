@@ -1,17 +1,19 @@
 #include "BehaviourBot.h"
 
-cell* VerySmartGuy::getNpcCurrentCell(const STurnData& _turnData) {
+cell *VerySmartGuy::getNpcCurrentCell(const STurnData &_turnData)
+{
     auto npc = _turnData.npcInfoArray[mNpcIndex];
-    auto result = mBlackboard->cellDetails->find(AxialCoord{ npc.q, npc.r });  
+    auto result = mBlackboard->cellDetails->find(AxialCoord{npc.q, npc.r});
 
-    //vérif 
-    if (result == mBlackboard->cellDetails->end()) return nullptr;
+    // vérif
+    if (result == mBlackboard->cellDetails->end())
+        return nullptr;
 
     return &result->second;
 }
 
 //
-//SOrder VerySmartGuy::RunTree(const STurnData& _turnData)
+// SOrder VerySmartGuy::RunTree(const STurnData& _turnData)
 //{
 //    SOrder o;
 //    //o.npcUID == 0; /*TODO MOD FOR NPC ID*/
@@ -171,44 +173,55 @@ bool VerySmartGuy::IsOnGlobalGoal()
 /// @return L'agent a trouver un global goal ou non
 bool VerySmartGuy::GlobalGoalFound()
 {
-    for (auto& [coord, c] : *mBlackboard->cellDetails) {
-        if (c.type == Goal && !c.occupy) return true;
+    for (auto &[coord, c] : *mBlackboard->cellDetails)
+    {
+        if (c.type == Goal && !c.occupy)
+            return true;
     }
     return false;
 }
 /// @brief Vérifie si Agent a* peut se rendre au global goal
 /// @return L'agent sait comment se rendre au global goal ou non
-bool VerySmartGuy::KnowsPathToGlobalGoal()
+bool VerySmartGuy::DoA_Star()
 {
     return mHasPath;
 }
 
-void VerySmartGuy::UpdateDoorIfNear() {
+void VerySmartGuy::UpdateDoorIfNear()
+{
 
     mNearDoorUID = -1;
     mNearDoorClosed = false;
-    if (!mNpcCell) return;
+    if (!mNpcCell)
+        return;
 
-    auto checkCell = [&](int q, int r) -> bool {
-        for (auto& [uid, obj] : *mBlackboard->objectDetails) {
-            if (obj.q != q || obj.r != r) continue;
-            for (int k = 0; k < obj.typesSize; k++) {
-                if (static_cast<EObjectType>(obj.types[k]) == Door) {
+    auto checkCell = [&](int q, int r) -> bool
+    {
+        for (auto &[uid, obj] : *mBlackboard->objectDetails)
+        {
+            if (obj.q != q || obj.r != r)
+                continue;
+            for (int k = 0; k < obj.typesSize; k++)
+            {
+                if (static_cast<EObjectType>(obj.types[k]) == Door)
+                {
                     mNearDoorUID = uid;
                     mNearDoorClosed = (obj.states[k] == Closed);
-                    return true; // trouvé 
+                    return true; // trouvé
                 }
             }
         }
         return false;
-        };
+    };
 
-    if (checkCell(mNpcCell->q, mNpcCell->r)) return;
-    for (auto* v : mNpcCell->voisins) {
-        if (checkCell(v->q, v->r)) return;
+    if (checkCell(mNpcCell->q, mNpcCell->r))
+        return;
+    for (auto *v : mNpcCell->voisins)
+    {
+        if (checkCell(v->q, v->r))
+            return;
     }
 }
-
 
 /// @brief Vérifie si Agent détecte une porte fermée. DOIT ÊTRE EFFECTUER APRES ISNEARDOOR()
 /// @return Si la porte déterte est fermée
@@ -220,40 +233,49 @@ bool VerySmartGuy::IsDoorClosed()
 /// @return Retourne si une porte manuelle est proche ou non
 bool VerySmartGuy::IsNearDoor()
 {
-    return  mNearDoorUID != -1;
+    return mNearDoorUID != -1;
 }
 
-void VerySmartGuy::UpdatePressurePlateIfNear() {
+void VerySmartGuy::UpdatePressurePlateIfNear()
+{
 
     mNearPlateUID = -1;
     mOnPlate = false;
-    if (!mNpcCell) return;
+    if (!mNpcCell)
+        return;
 
-    auto checkCell = [&](int q, int r) -> bool {
-        for (auto& [uid, obj] : *mBlackboard->objectDetails) {
-            if (obj.q != q || obj.r != r) continue;
-            for (int k = 0; k < obj.typesSize; k++) {
-                if (static_cast<EObjectType>(obj.types[k]) == PressurePlate) {
+    auto checkCell = [&](int q, int r) -> bool
+    {
+        for (auto &[uid, obj] : *mBlackboard->objectDetails)
+        {
+            if (obj.q != q || obj.r != r)
+                continue;
+            for (int k = 0; k < obj.typesSize; k++)
+            {
+                if (static_cast<EObjectType>(obj.types[k]) == PressurePlate)
+                {
                     mNearPlateUID = uid;
                     return true;
                 }
             }
         }
         return false;
-        };
+    };
 
-    // la plaque est sur la case du NPC 
-    if (checkCell(mNpcCell->q, mNpcCell->r)) {
+    // la plaque est sur la case du NPC
+    if (checkCell(mNpcCell->q, mNpcCell->r))
+    {
         mOnPlate = true;
-        return; // trouvée 
+        return; // trouvée
     }
 
     // la plaque est sur une case adjacente
-    for (auto* v : mNpcCell->voisins) {
-        if (checkCell(v->q, v->r)) return; 
+    for (auto *v : mNpcCell->voisins)
+    {
+        if (checkCell(v->q, v->r))
+            return;
     }
 }
-
 
 /// @brief Vérifie si Agent est près d’une plaque de pression
 /// @return Retourne si une plaque de pression est proche ou non
@@ -281,21 +303,26 @@ bool VerySmartGuy::IsNextTileFree()
 }
 
 // Mets à jour les états du cache indiquant s'il y a un mur à côté du npc corresp.
-void VerySmartGuy::UpdateWallIfNear() {
+void VerySmartGuy::UpdateWallIfNear()
+{
     mNextToWall = false;
     mWallDir = CENTER;
     mNearWallUID = -1;
-    if (!mNpcCell) return;
+    if (!mNpcCell)
+        return;
 
-    for (auto* v : mNpcCell->voisins) {
+    for (auto *v : mNpcCell->voisins)
+    {
         bool blocked1 = std::find(mNpcCell->pasVoisins.begin(), mNpcCell->pasVoisins.end(), v) != mNpcCell->pasVoisins.end();
         bool blocked2 = std::find(v->pasVoisins.begin(), v->pasVoisins.end(), mNpcCell) != v->pasVoisins.end();
-        if (!blocked1 && !blocked2) continue;
+        if (!blocked1 && !blocked2)
+            continue;
 
         int uid;
-        if (HasObjectOfType(*mBlackboard->objectDetails, v->q, v->r, Door, &uid)) {
+        if (HasObjectOfType(*mBlackboard->objectDetails, v->q, v->r, Door, &uid))
+        {
             mNextToWall = true;
-            mWallDir = GetDirectionFromAxial(AxialCoord{ mNpcCell->q, mNpcCell->r }, AxialCoord{ v->q, v->r });
+            mWallDir = GetDirectionFromAxial(AxialCoord{mNpcCell->q, mNpcCell->r}, AxialCoord{v->q, v->r});
             mNearWallUID = uid;
             return;
         }
@@ -312,12 +339,13 @@ bool VerySmartGuy::IsNextToWall()
 /// @return Retourne si le mur doit être vérifier ou non
 bool VerySmartGuy::IsWallAlreadyChecked()
 {
-    if (mNearWallUID == -1) return false;
+    if (mNearWallUID == -1)
+        return false;
     return mCheckedWalls.count(mNearWallUID) > 0;
 }
 /// @brief Envoie le NPC sur une tuile connue mais pas explorer selon l'euristique
 /// @return Retourne si le NPC a réussi a explorer ou non
-bool VerySmartGuy::DoExplore()
+bool VerySmartGuy::DoCheckForGoal()
 {
     return false;
 }
@@ -325,7 +353,8 @@ bool VerySmartGuy::DoExplore()
 /// @return Retourne si le NPC a réussi a se déplacer sur la tuile ou non
 bool VerySmartGuy::DoMove()
 {
-    if (!mNextStep) return false;
+    if (!mNextStep)
+        return false;
     mOrder.orderType = Move;
     mOrder.direction = mPathDir;
     return true;
@@ -352,7 +381,8 @@ bool VerySmartGuy::DoOpenDoor()
 /// @return Est-ce que l'occupation dans le world state a réussi ou non
 bool VerySmartGuy::DoOccupyTile()
 {
-    if (!mNextStep) return false;
+    if (!mNextStep)
+        return false;
     mNextStep->occupy = true; // marque la case CIBLE comme occupée
     return true;
 }
@@ -360,7 +390,8 @@ bool VerySmartGuy::DoOccupyTile()
 /// @return Est-ce que le NPC a réussi a libérer sa tuile dans le world state ou non
 bool VerySmartGuy::DoFreeTile()
 {
-    if (!mNpcCell) return false;
+    if (!mNpcCell)
+        return false;
     mNpcCell->occupy = false; // libère la case de DÉPART
     return true;
 }
@@ -368,7 +399,8 @@ bool VerySmartGuy::DoFreeTile()
 /// @return Est-ce que le NPC a réussi a vérifier le mur
 bool VerySmartGuy::DoWallCheck()
 {
-    if (mNearWallUID == -1) return false;
+    if (mNearWallUID == -1)
+        return false;
 
     mCheckedWalls.insert(mNearWallUID);
 
@@ -379,87 +411,81 @@ bool VerySmartGuy::DoWallCheck()
     return true;
 }
 
-
 // ------ TREE -------------
-VerySmartGuy::VerySmartGuy(Logger* log, Blackboard* blackboard, int npcIndex)
+VerySmartGuy::VerySmartGuy(Logger *log, Blackboard *blackboard, int npcIndex)
     : mLogger(log), mBlackboard(blackboard), mNpcIndex(npcIndex)
 {
     BuildTree();
 }
 
-void VerySmartGuy::BuildTree() {
-    auto Cond = [this](bool (VerySmartGuy::* fn)()) {
-        return std::make_unique<ConditionNode>([this, fn]() { return (this->*fn)(); });
-        };
-    auto Act = [this](bool (VerySmartGuy::* fn)()) {
-        return std::make_unique<ActionNode>([this, fn]() { return (this->*fn)(); });
-        };
+void VerySmartGuy::BuildTree()
+{
+    auto Cond = [this](bool (VerySmartGuy::*fn)())
+    {
+        return std::make_unique<ConditionNode>([this, fn]()
+                                               { return (this->*fn)(); });
+    };
+    auto Act = [this](bool (VerySmartGuy::*fn)())
+    {
+        return std::make_unique<ActionNode>([this, fn]()
+                                            { return (this->*fn)(); });
+    };
 
     // Sous-arbre générique "avancer si possible, sinon attendre" — réutilisé 4 fois dans le graphe
-    auto MoveOrWait = [&](bool useExplore) {
+    auto MoveOrWait = [&](bool useExplore)
+    {
         return MakeSelector(
             MakeSequence(
                 Cond(&VerySmartGuy::IsNextTileFree),
-                useExplore ? Act(&VerySmartGuy::DoExplore) : Act(&VerySmartGuy::DoMove),
+                useExplore ? Act(&VerySmartGuy::DoCheckForGoal) : Act(&VerySmartGuy::DoMove),
                 Act(&VerySmartGuy::DoOccupyTile),
-                Act(&VerySmartGuy::DoFreeTile)
-            ),
-            Act(&VerySmartGuy::DoWait)
-        );
-        };
+                Act(&VerySmartGuy::DoFreeTile)),
+            Act(&VerySmartGuy::DoWait));
+    };
 
     // Branche 1 : IsOnGoal?
     auto onGoalBranch = MakeSequence(
         Cond(&VerySmartGuy::IsOnGlobalGoal),
-        Act(&VerySmartGuy::DoWait)
-    );
+        Act(&VerySmartGuy::DoWait));
 
     // Branche 2 : porte — IsNearDoor? -> IsDoorClosed? -> OpenDoor
     auto doorBranch = MakeSequence(
         Cond(&VerySmartGuy::IsNearDoor),
         Cond(&VerySmartGuy::IsDoorClosed),
-        Act(&VerySmartGuy::DoOpenDoor)
-    );
+        Act(&VerySmartGuy::DoOpenDoor));
 
     // Branche 3 : sur la plaque — IsOnPressurePlate? -> [besoin? Wait : avancer]
     auto plateOnBranch = MakeSequence(
         Cond(&VerySmartGuy::IsOnPressurePlate),
         MakeSelector(
             MakeSequence(Cond(&VerySmartGuy::IsPressurePlateNeeded), Act(&VerySmartGuy::DoWait)),
-            MoveOrWait(false)
-        )
-    );
+            MoveOrWait(false)));
 
     // Branche 4 : chercher la plaque — IsPressurePlateNeeded? -> IsNearPressurePlate? -> avancer
     auto plateSeekBranch = MakeSequence(
         Cond(&VerySmartGuy::IsPressurePlateNeeded),
         Cond(&VerySmartGuy::IsNearPressurePlate),
-        MoveOrWait(false)
-    );
+        MoveOrWait(false));
 
     // Branche 5 : but connu — GlobalGoalFound? -> [chemin connu ? avancer : Wait]
     auto goalKnownBranch = MakeSequence(
         Cond(&VerySmartGuy::GlobalGoalFound),
         MakeSelector(
-            MakeSequence(Cond(&VerySmartGuy::KnowsPathToGlobalGoal), MoveOrWait(false)),
-            Act(&VerySmartGuy::DoWait)
-        )
-    );
+            MakeSequence(Cond(&VerySmartGuy::DoA_Star), MoveOrWait(false)),
+            Act(&VerySmartGuy::DoWait)));
 
     // Branche 6 : exploration — !MapFullyExplored? -> avancer (Explore)
     auto exploreBranch = MakeSequence(
         MakeInverter(Cond(&VerySmartGuy::IsMapFullyExplored)), // correctif du point 2
-        MoveOrWait(true)
-    );
+        Act(DoCheckForGoal),
+        MoveOrWait(true));
 
     // Branche 7 : mur — IsNextToWall? -> [!IsWallAlreadyChecked? -> CheckWall : avancer]
     auto wallBranch = MakeSequence(
         Cond(&VerySmartGuy::IsNextToWall),
         MakeSelector(
             MakeSequence(MakeInverter(Cond(&VerySmartGuy::IsWallAlreadyChecked)), Act(&VerySmartGuy::DoWallCheck)),
-            MoveOrWait(false)
-        )
-    );
+            MoveOrWait(false)));
 
     mRoot = MakeSelector(
         std::move(onGoalBranch),
@@ -473,17 +499,18 @@ void VerySmartGuy::BuildTree() {
     );
 }
 
-SOrder VerySmartGuy::RunTree(const STurnData& _turnData)
+SOrder VerySmartGuy::RunTree(const STurnData &_turnData)
 {
     mOrder = SOrder{};
     mOrder.npcUID = _turnData.npcInfoArray[mNpcIndex].uid;
 
     mNpcCell = getNpcCurrentCell(_turnData);
-    //ComputeDoorContext();
+    // ComputeDoorContext();
     UpdateDoorIfNear();
-   // ComputePlateContext();
+    // ComputePlateContext();
     UpdatePressurePlateIfNear();
     // ... calcul de mGoalCell / mHasPath / mNextStep / mPathDir, comme avant ...
+    UpdateWallIfNear();
 
     mRoot->Tick(); // parcourt l'arbre ; la première action exécutée remplit mOrder
     return mOrder;
