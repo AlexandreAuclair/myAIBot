@@ -306,6 +306,31 @@ bool VerySmartGuy::IsPressurePlateNeeded()
 /// @return Retourne si la prochaine tuile est occupé ou non
 bool VerySmartGuy::IsNextTileFree()
 {
+    mNextStep = nullptr;
+
+    if (!mNpcCell)
+        return false;
+
+    for (auto *neighbor : mNpcCell->voisins)
+    {
+        if (!neighbor || neighbor->occupy)
+            continue;
+
+        bool blocked =
+            std::find(mNpcCell->pasVoisins.begin(),
+                      mNpcCell->pasVoisins.end(),
+                      neighbor) != mNpcCell->pasVoisins.end() ||
+            std::find(neighbor->pasVoisins.begin(),
+                      neighbor->pasVoisins.end(),
+                      mNpcCell) != neighbor->pasVoisins.end();
+
+        if (blocked)
+            continue;
+
+        mNextStep = neighbor;
+        return true;
+    }
+
     return false;
 }
 
@@ -380,10 +405,16 @@ bool VerySmartGuy::IsDoorConnectedTo()
 /// @return Retourne si le NPC a réussi a se déplacer sur la tuile ou non
 bool VerySmartGuy::DoMove()
 {
-    if (!mNextStep)
+    if (!mNpcCell || !mNextStep)
         return false;
+
+    mPathDir = GetDirectionFromAxial(
+        AxialCoord{mNpcCell->q, mNpcCell->r},
+        AxialCoord{mNextStep->q, mNextStep->r});
+
     mOrder.orderType = Move;
     mOrder.direction = mPathDir;
+
     return true;
 }
 /// @brief Demande au NPC de rester sur place pendant ce tour
