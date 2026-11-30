@@ -13,6 +13,7 @@ struct Blackboard
     std::unordered_map<AxialCoord, cell, AxialCoordHash> *cellDetails = nullptr;
     std::unordered_map<int, SObjectInfo> *objectDetails = nullptr;
     std::unordered_map<int, cell *> *goalByUID = nullptr;
+    std::unordered_map<int, bool> pressurePlateFlags;
 };
 
 class VerySmartGuy
@@ -44,6 +45,9 @@ public:
     bool DoFreeTile();
     bool DoWallCheck();
     bool DoCheckForGoal();
+    bool IsPressureFlagRaised();
+    bool DoRaisePressureFlag();
+    bool IsDoorConnectedTo();
 
     cell *getNpcCurrentCell(const STurnData &_turnData);
 

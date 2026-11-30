@@ -3,19 +3,20 @@
 #include "Globals.h"
 #include <string>
 #include "cell.h"
+#include <list>
 
 const int directions[6][2] =
-{
-	{ 0, -1},
-	{-1,  0},
-	{-1,  1},
-	{ 0,  1},
-	{ 1,  0},
-	{ 1, -1}
-};
+	{
+		{0, -1},
+		{-1, 0},
+		{-1, 1},
+		{0, 1},
+		{1, 0},
+		{1, -1}};
 
 /* debug pour les log */
-inline  std::string EHexCellDirection2String(EHexCellDirection d) {
+inline std::string EHexCellDirection2String(EHexCellDirection d)
+{
 	switch (d)
 	{
 	case NE:
@@ -37,10 +38,9 @@ inline  std::string EHexCellDirection2String(EHexCellDirection d) {
 	}
 }
 
-
-
 /* debug pour les log */
-inline std::string EHexCellType2String(EHexCellType t) {
+inline std::string EHexCellType2String(EHexCellType t)
+{
 	switch (t)
 	{
 	case Goal:
@@ -54,7 +54,8 @@ inline std::string EHexCellType2String(EHexCellType t) {
 	}
 }
 
-inline std::string EObjectType2String(EObjectType t) {
+inline std::string EObjectType2String(EObjectType t)
+{
 	switch (t)
 	{
 	case Wall:
@@ -66,14 +67,13 @@ inline std::string EObjectType2String(EObjectType t) {
 	case PressurePlate:
 		return "PressurePlate";
 	default:
-		return  "";
+		return "";
 	}
 }
 
-
 // get dir
 
-inline EHexCellDirection GetDirectionFromAxial(const AxialCoord& from, const AxialCoord& to)
+inline EHexCellDirection GetDirectionFromAxial(const AxialCoord &from, const AxialCoord &to)
 {
 	int dq = to.q - from.q;
 	int dr = to.r - from.r;
@@ -102,8 +102,8 @@ inline EHexCellDirection GetDirectionFromAxial(const AxialCoord& from, const Axi
 	return CENTER;
 }
 
-/* quand je déroule mon A* j'ai besoin de savoir de quel direction cette cell vient */
-inline EHexCellDirection GetDirection(cell* from, cell* to)
+/* quand je dï¿½roule mon A* j'ai besoin de savoir de quel direction cette cell vient */
+inline EHexCellDirection GetDirection(cell *from, cell *to)
 {
 	int dq = to->q - from->q;
 	int dr = to->r - from->r;
@@ -133,18 +133,115 @@ inline EHexCellDirection GetDirection(cell* from, cell* to)
 }
 
 inline bool HasObjectOfType(
-	const std::unordered_map<int, SObjectInfo>& objectDetails,
-	int q, int r, EObjectType wantedType, int* outUID = nullptr)
+	const std::unordered_map<int, SObjectInfo> &objectDetails,
+	int q, int r, EObjectType wantedType, int *outUID = nullptr)
 {
-	for (auto& [uid, obj] : objectDetails) {
-		if (obj.q == q && obj.r == r) {
-			for (int k = 0; k < obj.typesSize; k++) {
-				if (static_cast<EObjectType>(obj.types[k]) == wantedType) {
-					if (outUID) *outUID = uid;
+	for (auto &[uid, obj] : objectDetails)
+	{
+		if (obj.q == q && obj.r == r)
+		{
+			for (int k = 0; k < obj.typesSize; k++)
+			{
+				if (static_cast<EObjectType>(obj.types[k]) == wantedType)
+				{
+					if (outUID)
+						*outUID = uid;
 					return true;
 				}
 			}
 		}
 	}
 	return false;
+}
+
+/* algorithme de recherche de chemin le plus rapide */
+void A_star(cell *start, cell *goal, std::unordered_map<AxialCoord, cell, AxialCoordHash> *cellDetails)
+{
+	// pour chaque cell dans le worldState on prend des valeur de dï¿½part
+	for (auto &cell : *cellDetails)
+	{
+		cell.second.globalGoal = INFINITY;
+		cell.second.localGoal = INFINITY;
+		cell.second.visited = false;
+		cell.second.parent = nullptr;
+	}
+
+	// petit fonction lambda pour avoir la distance manathan d'une cell
+	auto distance = [](cell *a, cell *b)
+	{
+		int dq = a->q - b->q;
+		int dr = a->r - b->r;
+
+		return (float)(abs(dq) +
+					   abs(dr) +
+					   abs(dq + dr)) /
+			   2.0f;
+	};
+
+	cell *currentCell = start;
+	start->localGoal = 0.0f;
+	goal->globalGoal = distance(start, goal);
+	std::list<cell *> listNotTestedCells;
+	listNotTestedCells.push_back(start);
+
+	// pour chaque cell de la list qui n'est pas le but qu'on cherche on va les sorter selon leur heuristic
+	while (!listNotTestedCells.empty() && currentCell != goal)
+	{
+		listNotTestedCells.sort([](const cell *lhs, const cell *rhs)
+								{ return lhs->globalGoal < rhs->globalGoal; });
+
+		while (!listNotTestedCells.empty() && listNotTestedCells.front()->visited)
+			listNotTestedCells.pop_front();
+
+		if (listNotTestedCells.empty())
+			break;
+
+		currentCell = listNotTestedCells.front();
+		currentCell->visited = true;
+
+		// on va regarder dans les voisins
+		for (auto cellVoisin : currentCell->voisins)
+		{
+			if (cellVoisin->visited)
+				continue;
+
+			if (cellVoisin->obstacle)
+				continue;
+
+			// on rejette les cell qui sont murï¿½
+			bool isBlockedFromHere = std::find(currentCell->pasVoisins.begin(), currentCell->pasVoisins.end(), cellVoisin) != currentCell->pasVoisins.end();
+			bool isBlockedFromThere = std::find(cellVoisin->pasVoisins.begin(), cellVoisin->pasVoisins.end(), currentCell) != cellVoisin->pasVoisins.end();
+
+			if (isBlockedFromHere || isBlockedFromThere)
+				continue;
+
+			float possiblyLowerGoal =
+				currentCell->localGoal +
+				distance(currentCell, cellVoisin);
+
+			if (possiblyLowerGoal < cellVoisin->localGoal)
+			{
+				cellVoisin->parent = currentCell;
+
+				cellVoisin->localGoal = possiblyLowerGoal;
+
+				cellVoisin->globalGoal =
+					cellVoisin->localGoal +
+					distance(cellVoisin, goal);
+
+				listNotTestedCells.push_back(cellVoisin); // on ajoute a la list des non testï¿½
+			}
+		}
+	}
+}
+
+bool IsDoorConnected(int id, std::unordered_map<int, SObjectInfo> *objectDetails)
+{
+	auto gaming = objectDetails->find(id);
+
+	if (gaming == objectDetails->end())
+	{
+		return false;
+	}
+	return gaming->second.connectedToSize > 0;
 }

@@ -184,12 +184,12 @@ bool VerySmartGuy::GlobalGoalFound()
 /// @return L'agent sait comment se rendre au global goal ou non
 bool VerySmartGuy::DoA_Star()
 {
-    return mHasPath;
+    A_star(mNpcCell, mGoalCell, mBlackboard->cellDetails);
+    return true;
 }
 
 void VerySmartGuy::UpdateDoorIfNear()
 {
-
     mNearDoorUID = -1;
     mNearDoorClosed = false;
     if (!mNpcCell)
@@ -293,6 +293,13 @@ bool VerySmartGuy::IsOnPressurePlate()
 /// @return Retourne si il y a eu une demande d'activation pour une plaque de pression ou non
 bool VerySmartGuy::IsPressurePlateNeeded()
 {
+    for (auto flag : mBlackboard->pressurePlateFlags)
+    {
+        if (flag.first != mNpcIndex)
+        {
+            return true;
+        }
+    };
     return false;
 }
 /// @brief Vérifie si la prochaine tuile est occupé
@@ -348,6 +355,26 @@ bool VerySmartGuy::IsWallAlreadyChecked()
 bool VerySmartGuy::DoCheckForGoal()
 {
     return false;
+}
+bool VerySmartGuy::IsPressureFlagRaised()
+{
+    for (auto flag : mBlackboard->pressurePlateFlags)
+    {
+        if (flag.first == mNpcIndex)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+bool VerySmartGuy::DoRaisePressureFlag()
+{
+    mBlackboard->pressurePlateFlags.insert({mNpcIndex, true});
+    return true;
+}
+bool VerySmartGuy::IsDoorConnectedTo()
+{
+    return IsDoorConnected(mNearDoorUID, mBlackboard->objectDetails);
 }
 /// @brief Envoie le NPC sur une tuile précise connue
 /// @return Retourne si le NPC a réussi a se déplacer sur la tuile ou non
@@ -452,7 +479,11 @@ void VerySmartGuy::BuildTree()
     auto doorBranch = MakeSequence(
         Cond(&VerySmartGuy::IsNearDoor),
         Cond(&VerySmartGuy::IsDoorClosed),
-        Act(&VerySmartGuy::DoOpenDoor));
+        MakeSelector(
+            MakeSequence(MakeInverter(Cond(&VerySmartGuy::IsDoorConnectedTo)), Act(&VerySmartGuy::DoOpenDoor)),
+            MakeSequence(
+                MakeSelector(Cond(&VerySmartGuy::IsPressureFlagRaised), Act(&VerySmartGuy::DoRaisePressureFlag)),
+                Act(&VerySmartGuy::DoWait))));
 
     // Branche 3 : sur la plaque — IsOnPressurePlate? -> [besoin? Wait : avancer]
     auto plateOnBranch = MakeSequence(
