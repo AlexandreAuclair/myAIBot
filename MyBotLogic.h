@@ -53,6 +53,7 @@ private:
 	STileInfo ClosestGoal(std::list<STileInfo> goals, STileInfo start);
 	STileInfo CheckForGoal(std::unordered_map<AxialCoord, cell, AxialCoordHash>& cellDetails, cell* start, int maxVision, int currentBot);
 	bool IsCulDeSac(cell* node, cell* parentNode, int currentDepth, int maxVision);
+	void ComputeCellPriorities(std::unordered_map<AxialCoord, cell, AxialCoordHash>& cellDetails, cell* start, int maxVision, int currentBot);
 
 
 	std::unordered_map<AxialCoord, cell, AxialCoordHash> cellDetails;

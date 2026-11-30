@@ -438,6 +438,7 @@ void MyBotLogic::Init(const SInitData& _initData)
 			}
 		}
 		auto startIt = cellDetails.find(AxialCoord{ start.q,start.r });
+		startIt->second.occupy = true;
 
 		
 
@@ -664,6 +665,51 @@ int HexDistance(int q1, int r1, int q2, int r2) {
 	return (std::abs(q1 - q2) + std::abs(q1 + r1 - q2 - r2) + std::abs(r1 - r2)) / 2;
 }
 
+void MyBotLogic::ComputeCellPriorities(	std::unordered_map<AxialCoord, cell, AxialCoordHash>& cellDetails,	cell* start, int maxVision,	int currentBot) {
+	bool hasGoal = bots[currentBot].seenGoal && bots[currentBot].knownGoalCell != nullptr;
+
+	for (auto& [coord, c] : cellDetails) {
+		if (c.obstacle || c.occupy) {
+			c.priorite = -9999;
+			continue;
+		}
+
+		int score = 0;
+
+		// 1. Objectif principal (Goal)
+		if (c.type == Goal || (hasGoal && &c == bots[currentBot].knownGoalCell)) {
+			score += 1000;
+		}
+
+		// 2. Présence d'une plaque de pression ou d'une porte fermée sur cette case
+		for (const auto& [uid, obj] : objectDetails) {
+			if (obj.q == coord.q && obj.r == coord.r) {
+				for (int x = 0; x < obj.typesSize; x++) {
+					if (obj.types[x] == PressurePlate) score += 500;
+					if (obj.types[x] == Door) score += 300;
+				}
+			}
+		}
+
+		// 3. Bonus de visibilité / carrefour (nombre de voisins accessibles)
+		int openNeighbors = 0;
+		for (cell* v : c.voisins) {
+			bool blocked = std::find(c.pasVoisins.begin(), c.pasVoisins.end(), v) != c.pasVoisins.end();
+			if (!blocked && !v->obstacle) {
+				openNeighbors++;
+			}
+		}
+		score += openNeighbors * 10;
+
+		// 4. Malus si c'est une impasse (seulement pour les voisins directs pour rester rapide)
+		if (HexDistance(start->q, start->r, coord.q, coord.r) == 1 && IsCulDeSac(&c, start, 1, maxVision)) {
+			score -= 50;
+		}
+
+		c.priorite = score;
+	}
+}
+
 STileInfo MyBotLogic::CheckForGoal(std::unordered_map<AxialCoord, cell, AxialCoordHash>& cellDetails, cell* start, int maxVision, int currentBot) {
 	size_t maxCellVoisin = 0;
 	cell c;
@@ -690,6 +736,8 @@ STileInfo MyBotLogic::CheckForGoal(std::unordered_map<AxialCoord, cell, AxialCoo
 	bool hasGoal = bots[currentBot].seenGoal &&
 		bots[currentBot].knownGoalCell != nullptr;
 
+	// Calculer les priorités avant le tri
+	ComputeCellPriorities(cellDetails, start, maxVision, currentBot);
 
 	// 4. Trier les destinations (D'abord par distance au bot, puis par distance au goal)
 	std::sort(
