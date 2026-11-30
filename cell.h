@@ -19,6 +19,7 @@ struct cell {
 	std::vector<cell*> pasVoisins;
 	cell* parent;
 	EHexCellType type;
+	int priorite;
 };
 
 struct AxialCoord

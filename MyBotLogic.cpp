@@ -507,6 +507,8 @@ void MyBotLogic::A_star(cell* start, cell* goal) {
 
 			if (cellVoisin->obstacle)
 				continue;
+			if (cellVoisin->occupy)
+				continue;
 
 			// on rejette les cell qui sont muré
 			bool isBlockedFromHere = std::find(currentCell->pasVoisins.begin(), currentCell->pasVoisins.end(), cellVoisin) != currentCell->pasVoisins.end();
@@ -563,6 +565,27 @@ EHexCellDirection GetDirectionFromAxial(const AxialCoord& from, const AxialCoord
 		return NE;
 
 	return CENTER;
+}
+
+EHexCellDirection InverseDirection(const EHexCellDirection from)
+{
+	switch (from) {
+	case NE:
+		return SW;
+	case NW:
+		return SE;
+	case SE:
+		return NW;
+	case SW:
+		return NE;
+	case W:
+		return E;
+	case E:
+		return W;
+	case CENTER:
+	default:
+		return CENTER;
+	}
 }
 
 /* quand je déroule mon A* j'ai besoin de savoir de quel direction cette cell vient */
@@ -874,7 +897,7 @@ void MyBotLogic::PrintWorldState() {
 
 void MyBotLogic::GetTurnOrders(const STurnData& _turnData, std::list<SOrder>& _orders)
 {
-	BOT_LOGIC_LOG(mLogger, "GetTurnOrders", true);
+	BOT_LOGIC_LOG(mLogger, "GetTurnOrders  turn: " + std::to_string(_turnData.turnNb), true);
 
 	for (int i = 0; i < _turnData.npcInfoArraySize; i++) {
 		startsNpc[i]->explored = true; // Je veux qu'il rejette son départ dès qu'il commence
@@ -901,15 +924,15 @@ void MyBotLogic::GetTurnOrders(const STurnData& _turnData, std::list<SOrder>& _o
 			}
 			STileInfo start = { startsNpc[i]->q, startsNpc[i]->r, startsNpc[i]->type };
 			STileInfo bestGoal = ClosestGoal(goals, start);
-			if (bestGoal.q != start.q && bestGoal.r != start.r) {
+			if (bestGoal.q == start.q && bestGoal.r == start.r) {
+				bots[i].UpdateState(cellDetails, objectDetails, startsNpc[i], nullptr); // J'ai un but trouvé inateignable
+				BOT_LOGIC_LOG(mLogger, "bot state " + BOT_STATE_2_string(bots[i].GetState()), true);
+			}
+			else {
 				auto goalIt = cellDetails.find(AxialCoord{ bestGoal.q,bestGoal.r });
 				goalsNpc[i] = &goalIt->second;
 				bots[i].UpdateState(cellDetails, objectDetails, startsNpc[i], goalsNpc[i]); // Je veux updater l'état de mon bot
 				bots[i].knownGoalCell = &goalIt->second;
-				BOT_LOGIC_LOG(mLogger, "bot state " + BOT_STATE_2_string(bots[i].GetState()), true);
-			}
-			else {
-				bots[i].UpdateState(cellDetails, objectDetails, startsNpc[i], nullptr); // J'ai un but trouvé inateignable
 				BOT_LOGIC_LOG(mLogger, "bot state " + BOT_STATE_2_string(bots[i].GetState()), true);
 			}
 			
@@ -1024,9 +1047,13 @@ void MyBotLogic::GetTurnOrders(const STurnData& _turnData, std::list<SOrder>& _o
 
 			}
 			else {
-				SObjectInfo* bestObj = nullptr;
-				EObjectType bestType = Wall;
-				int bestDist = INT_MAX;
+				struct ObjectCandidate {
+					SObjectInfo* obj;
+					EObjectType type;
+					int distance;
+				};
+
+				std::vector<ObjectCandidate> candidates;
 
 				for (auto& [uid, obj] : objectDetails) {
 					if (obj.cellPosition == CENTER)
@@ -1064,58 +1091,163 @@ void MyBotLogic::GetTurnOrders(const STurnData& _turnData, std::list<SOrder>& _o
 					else {
 						continue;
 					}
+					
+					int dist = HexDistance(
+						startsNpc[i]->q,
+						startsNpc[i]->r,
+						obj.q,
+						obj.r
+					);
 
-					// 3. Priorité stricte à la distance la plus courte (Door gagne uniquement en cas d'égalité)
-					int dist = HexDistance(startsNpc[i]->q, startsNpc[i]->r, obj.q, obj.r);
-					if (dist < bestDist || (dist == bestDist && effectiveType == Door && bestType != Door)) {
-						bestDist = dist;
-						bestObj = &obj;
-						bestType = effectiveType;
-					}
+					candidates.push_back({
+						&obj,
+						effectiveType,
+						dist
+					});
 				}
 
-				// 2. Agir sur l'objet retenu
-				if (bestObj != nullptr) {
-					int dist = HexDistance(startsNpc[i]->q, startsNpc[i]->r, bestObj->q, bestObj->r);
+				// 2. Trier les objectifs du plus proche au plus éloigné
+				std::sort(candidates.begin(), candidates.end(),
+					[](const ObjectCandidate& a, const ObjectCandidate& b) {
+						return a.distance < b.distance;
+					});
 
-					// CAS A : On est déjà sur la case de l'objet (ou à côté) -> INTERAGIR
-					if (dist == 0 || dist == 1) {
-						EHexCellDirection dir = (dist == 0)
-							? bestObj->cellPosition
-							: GetDirectionFromAxial({ startsNpc[i]->q, startsNpc[i]->r }, { bestObj->q, bestObj->r });
+				// 3. Chercher le premier objectif accessible
+				for (auto& candidate : candidates) {
+					EHexCellDirection dir;
+					bool canInteract = false;
+					SObjectInfo* bestObj = candidate.obj;
+					EObjectType bestType = candidate.type;
+					int dist = candidate.distance;
+					bool orderIssued = false;
+					BOT_LOGIC_LOG(mLogger, "Candidat UID: " + std::to_string(bestObj->uid) + "\nDistance: " + std::to_string(dist) + "\nPosition NPC: " +
+						std::to_string(startsNpc[i]->q) + ", " + std::to_string(startsNpc[i]->r), true);
+					BOT_LOGIC_LOG(mLogger, "Object Position: " + std::to_string(bestObj->q) + ", " + std::to_string(bestObj->r), true);
 
-						EInteractionType action = (bestType == Door) ? OpenDoor : SearchHiddenDoor;
+					if (dist == 1) {
+						dir = GetDirectionFromAxial(
+							{ startsNpc[i]->q, startsNpc[i]->r },
+							{ bestObj->q, bestObj->r }
+						);
 
+						canInteract =
+							(bestObj->cellPosition == InverseDirection(dir));
+					}
+					else if (dist == 0) {
+						canInteract = true;
+						dir = bestObj->cellPosition;
+					}
+
+					if (bestType == Door && bestObj->connectedToSize > 0) {
+						continue;
+					}
+
+					if (canInteract) {
+
+						EInteractionType action =
+							(bestType == Door) ? OpenDoor : SearchHiddenDoor;
 						BOT_LOGIC_LOG(mLogger, "Interact (" + std::to_string(action) + ") at : " + EHexCellDirection2String(dir) + " with object " + std::to_string(bestObj->uid), true);
-						_orders.push_back({ Interact, _turnData.npcInfoArray[i].uid, dir, bestObj->uid, action });
+						
+						_orders.push_back({
+							Interact,
+							_turnData.npcInfoArray[i].uid,
+							dir,
+							bestObj->uid,
+							action
+							});
 
-						// Marquer comme traité pour ne pas boucler dessus au tour suivant
 						processedObjects.insert(bestObj->uid);
+
+						orderIssued = true;
+						break;
 					}
 					// CAS B : L'objet est plus loin -> SE DÉPLACER VERS SA CASE
 					else {
-						auto targetIt = cellDetails.find(AxialCoord{ bestObj->q, bestObj->r });
-						if (targetIt != cellDetails.end()) {
-							cell* targetCell = &targetIt->second;
-							A_star(startsNpc[i], targetCell);
 
-							if (targetCell->parent != nullptr) {
-								cell* nextStep = targetCell;
-								while (nextStep->parent != nullptr && nextStep->parent != startsNpc[i]) {
-									nextStep = nextStep->parent;
-								}
+						cell* start = startsNpc[i];
+						cell* interactionGoal = nullptr;
 
-								if (!nextStep->occupy && !nextStep->obstacle) {
-									nextStep->occupy = true;
-									startsNpc[i]->occupy = false;
+						// 1. Trouver une case valide pour interagir avec l'objet
+						for (auto& entry : cellDetails) {
 
-									auto dir = GetDirection(startsNpc[i], nextStep);
-									BOT_LOGIC_LOG(mLogger, std::to_string(_turnData.npcInfoArray[i].uid) + " backtrack to " + EHexCellDirection2String(dir), true);
-									_orders.push_back({ Move, _turnData.npcInfoArray[i].uid, dir, 0, OpenDoor });
-									startsNpc[i] = nextStep;
-								}
+							cell* candidate = &entry.second;
+
+							if (candidate->obstacle || candidate->occupy)
+								continue;
+
+							// La case doit être adjacente à l'objet
+							int distToWall = HexDistance(
+								candidate->q, candidate->r,
+								bestObj->q, bestObj->r
+							);
+
+							if (distToWall != 1)
+								continue;
+
+							// Vérifier l'orientation
+							EHexCellDirection dirToWall = GetDirectionFromAxial(
+								{ candidate->q, candidate->r },
+								{ bestObj->q, bestObj->r }
+							);
+
+							if (bestObj->cellPosition != InverseDirection(dirToWall))
+								continue;
+
+							interactionGoal = candidate;
+							break;
+						}
+
+						// 2. Calculer le chemin avec A*
+						if (interactionGoal != nullptr) {
+
+							A_star(start, interactionGoal);
+
+							// 3. Remonter les parents pour trouver la prochaine case
+							cell* c = interactionGoal;
+							
+							if (c != nullptr && c->parent == nullptr) {
+								continue;
+							}
+
+							while (c != nullptr &&
+								c->parent != nullptr &&
+								c->parent != start) {
+
+								c = c->parent;
+							}
+
+							// 4. Déplacer le bot d'une seule case
+							if (c != nullptr && c->parent == start) {
+
+								dir = GetDirection(start, c);
+
+								c->occupy = true;
+								start->occupy = false;
+
+								BOT_LOGIC_LOG(
+									mLogger,
+									"Moving toward object using A*: " +
+									EHexCellDirection2String(dir),
+									true
+								);
+
+								_orders.push_back({
+									Move,
+									_turnData.npcInfoArray[i].uid,
+									dir,
+									0,
+									OpenDoor
+									});
+
+								startsNpc[i] = c;
+								goalsNpc[i] = nullptr;
+
+								orderIssued = true;
 							}
 						}
+
+						if (orderIssued)
+							break;
 					}
 				}
 			}
