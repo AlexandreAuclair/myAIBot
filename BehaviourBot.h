@@ -1,10 +1,12 @@
 #pragma once
 #include "Logger.h"
-#include "Globals.h"
-#include "cell.h"
+//#include "Globals.h"
+//#include "cell.h"
 #include <unordered_map>
+#include <unordered_set>
 #include "TurnData.h"
 #include "BehaviourTree.h"
+#include "utilities.h"
 
 struct Blackboard {
     std::unordered_map<AxialCoord, cell, AxialCoordHash>* cellDetails = nullptr;
@@ -16,9 +18,9 @@ struct Blackboard {
 class VerySmartGuy
 {
 public:
-    VerySmartGuy(Logger* log, Blackboard* blackboard, int npcIndex) // index dans _turnData.npcInfoArray[i]. a voir pr remplacer avec npcUID
-        : mLogger(log), mBlackboard(blackboard), mNpcIndex(npcIndex) {
-    }
+    VerySmartGuy(Logger* log, Blackboard* blackboard, int npcIndex); // index dans _turnData.npcInfoArray[i]. a voir pr remplacer avec npcUID
+        /*: mLogger(log), mBlackboard(blackboard), mNpcIndex(npcIndex) {
+    }*/
 
     SOrder RunTree(const STurnData& _turnData);
 
@@ -67,16 +69,22 @@ private:
     cell* mNextStep = nullptr;
     EHexCellDirection mPathDir = CENTER;
 
+    // traitement doors
     bool mNearDoorClosed = false;
     int mNearDoorUID = -1;
-
     void UpdateDoorIfNear();
 
+    // traitement plates
     bool mOnPlate = false;
     int mNearPlateUID = -1;
-
     void UpdatePressurePlateIfNear();
 
+    // traitement Walls
     bool mNextToWall = false;
     EHexCellDirection mWallDir = CENTER;
+    int mNearWallUID = -1;
+
+    void UpdateWallIfNear();
+
+    std::unordered_set<int> mCheckedWalls; // uids des murs déjà vérifiés par CE NPC
 };

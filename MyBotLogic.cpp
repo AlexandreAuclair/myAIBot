@@ -7,8 +7,30 @@
 #include <string>
 #include <iostream>
 
+#include "utilities.h"
 
 using namespace std;
+
+/* debug pour les log */
+std::string BOT_STATE_2_string(BOT_STATE s) {
+	switch (s) {
+	case BOT_STATE::SEARCHING:
+		return "SEARCHING";
+	case BOT_STATE::GOAL_FOUND:
+		return "GOAL_FOUND";
+	case BOT_STATE::REACHING:
+		return "REACHING";
+	case BOT_STATE::GOAL_REACH:
+		return "GOAL_REACH";
+	case BOT_STATE::WAITING:
+		return "WAITING";
+	case BOT_STATE::DEAD:
+		return "DEAD";
+	default:
+		return "";
+	}
+}
+
 
 MyBotLogic::MyBotLogic()
 {
@@ -31,89 +53,7 @@ void MyBotLogic::Configure(const SConfigData& _configData)
 	//Write Code Here
 }
 
-const int directions[6][2] =
-{
-	{ 0, -1},
-	{-1,  0},
-	{-1,  1},
-	{ 0,  1},
-	{ 1,  0},
-	{ 1, -1}
-};
 
-/* debug pour les log */
-std::string EHexCellDirection2String(EHexCellDirection d) {
-	switch (d)
-	{
-	case NE:
-		return "NE";
-	case NW:
-		return "NW";
-	case SE:
-		return "SE";
-	case SW:
-		return "SW";
-	case E:
-		return "E";
-	case W:
-		return "W";
-	case CENTER:
-		return "CENTER";
-	default:
-		return "";
-	}
-}
-
-/* debug pour les log */
-std::string BOT_STATE_2_string(BOT_STATE s) {
-	switch (s) {
-	case BOT_STATE::SEARCHING:
-		return "SEARCHING";
-	case BOT_STATE::GOAL_FOUND:
-		return "GOAL_FOUND";
-	case BOT_STATE::REACHING:
-		return "REACHING";
-	case BOT_STATE::GOAL_REACH:
-		return "GOAL_REACH";
-	case BOT_STATE::WAITING:
-		return "WAITING";
-	case BOT_STATE::DEAD:
-		return "DEAD";
-	default:
-		return "";
-	}
-}
-
-/* debug pour les log */
-std::string EHexCellType2String(EHexCellType t) {
-	switch (t)
-	{
-	case Goal:
-		return "Goal";
-	case Forbidden:
-		return "Forbidden";
-	case Default:
-		return "Default";
-	default:
-		return " ";
-	}
-}
-
-std::string EObjectType2String(EObjectType t) {
-	switch (t)	
-	{
-	case Wall:
-		return "Wall";
-	case Window:
-		return "Window";
-	case Door:
-		return "Door";
-	case PressurePlate:
-		return "PressurePlate";
-	default:
-		return  "";
-	}
-}
 
 /* cree un world state pour que le bot sache ou son les buts s'il y en a. */
 void MyBotLogic::CreateWorldState(const SInitData& _initData) {
@@ -533,64 +473,7 @@ void MyBotLogic::A_star(cell* start, cell* goal) {
 	}
 }
 
-EHexCellDirection GetDirectionFromAxial(const AxialCoord& from, const AxialCoord& to)
-{
-	int dq = to.q - from.q;
-	int dr = to.r - from.r;
 
-	if (dq == 0 && dr == 0)
-		return CENTER;
-
-	if (dq == -1 && dr == 0)
-		return NW;
-
-	if (dq == 1 && dr == 0)
-		return SE;
-
-	if (dq == 0 && dr == -1)
-		return W;
-
-	if (dq == 0 && dr == 1)
-		return E;
-
-	if (dq == 1 && dr == -1)
-		return SW;
-
-	if (dq == -1 && dr == 1)
-		return NE;
-
-	return CENTER;
-}
-
-/* quand je déroule mon A* j'ai besoin de savoir de quel direction cette cell vient */
-EHexCellDirection MyBotLogic::GetDirection(cell* from, cell* to)
-{
-	int dq = to->q - from->q;
-	int dr = to->r - from->r;
-
-	if (dq == 0 && dr == 0)
-		return CENTER;
-
-	if (dq == -1 && dr == 0)
-		return NW;
-
-	if (dq == 1 && dr == 0)
-		return SE;
-
-	if (dq == 0 && dr == -1)
-		return W;
-
-	if (dq == 0 && dr == 1)
-		return E;
-
-	if (dq == 1 && dr == -1)
-		return SW;
-
-	if (dq == -1 && dr == 1)
-		return NE;
-
-	return CENTER;
-}
 
 bool MyBotLogic::IsCulDeSac(cell* node, cell* parentNode, int currentDepth, int maxVision) {
 	int validExits = 0;
