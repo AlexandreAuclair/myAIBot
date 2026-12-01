@@ -155,7 +155,7 @@ inline bool HasObjectOfType(
 }
 
 /* algorithme de recherche de chemin le plus rapide */
-void A_star(cell *start, cell *goal, std::unordered_map<AxialCoord, cell, AxialCoordHash> *cellDetails)
+inline void A_starGaming(cell *start, cell *goal, std::unordered_map<AxialCoord, cell, AxialCoordHash> *cellDetails)
 {
 	// pour chaque cell dans le worldState on prend des valeur de d�part
 	for (auto &cell : *cellDetails)
@@ -235,7 +235,7 @@ void A_star(cell *start, cell *goal, std::unordered_map<AxialCoord, cell, AxialC
 	}
 }
 
-bool IsDoorConnected(int id, std::unordered_map<int, SObjectInfo> *objectDetails)
+inline bool IsDoorConnected(int id, std::unordered_map<int, SObjectInfo> *objectDetails)
 {
 	auto gaming = objectDetails->find(id);
 

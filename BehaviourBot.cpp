@@ -33,7 +33,7 @@ bool VerySmartGuy::GlobalGoalFound()
 /// @return L'agent sait comment se rendre au global goal ou non
 bool VerySmartGuy::DoA_Star()
 {
-    A_star(mNpcCell, mGoalCell, mBlackboard->cellDetails);
+    A_starGaming(mNpcCell, mGoalCell, mBlackboard->cellDetails);
     return true;
 }
 
@@ -224,6 +224,10 @@ bool VerySmartGuy::IsWallAlreadyChecked()
         return false;
     return mCheckedWalls.count(mNearWallUID) > 0;
 }
+bool VerySmartGuy::IsMapFullyExplored()
+{
+    return false;
+}
 /// @brief Envoie le NPC sur une tuile connue mais pas explorer selon l'euristique
 /// @return Retourne si le NPC a réussi a explorer ou non
 bool VerySmartGuy::DoCheckForGoal()
@@ -388,7 +392,7 @@ void VerySmartGuy::BuildTree()
     // Branche 6 : exploration — !MapFullyExplored? -> avancer (Explore)
     auto exploreBranch = MakeSequence(
         MakeInverter(Cond(&VerySmartGuy::IsMapFullyExplored)), // correctif du point 2
-        Act(DoCheckForGoal),
+        Act(&VerySmartGuy::DoCheckForGoal),
         MoveOrWait(true));
 
     // Branche 7 : mur — IsNextToWall? -> [!IsWallAlreadyChecked? -> CheckWall : avancer]

@@ -25,7 +25,7 @@ public:
 
     SOrder RunTree(const STurnData &_turnData);
 
-    SOrder RunTree();
+    //SOrder RunTree();
     bool IsOnGlobalGoal();
     bool GlobalGoalFound();
     bool DoA_Star();

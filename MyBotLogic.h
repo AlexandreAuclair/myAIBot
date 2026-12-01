@@ -13,6 +13,8 @@
 #include "cell.h"
 #include "MyBotState.h"
 
+#include "utilities.h"
+
 #ifdef _DEBUG
 #define BOT_LOGIC_DEBUG
 #endif
@@ -54,7 +56,7 @@ private:
 	STileInfo CheckForGoal(std::unordered_map<AxialCoord, cell, AxialCoordHash>& cellDetails, cell* start, int maxVision, int currentBot);
 	bool IsCulDeSac(cell* node, cell* parentNode, int currentDepth, int maxVision);
 	void ComputeCellPriorities(std::unordered_map<AxialCoord, cell, AxialCoordHash>& cellDetails, cell* start, int maxVision, int currentBot);
-
+	//EHexCellDirection GetDirectionFromAxial(const AxialCoord& from, const AxialCoord& to);
 
 	std::unordered_map<AxialCoord, cell, AxialCoordHash> cellDetails;
 	std::vector<AxialCoord> knownUnexploredCells;

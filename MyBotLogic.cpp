@@ -32,39 +32,6 @@ void MyBotLogic::Configure(const SConfigData& _configData)
 	//Write Code Here
 }
 
-const int directions[6][2] =
-{
-	{ 0, -1},
-	{-1,  0},
-	{-1,  1},
-	{ 0,  1},
-	{ 1,  0},
-	{ 1, -1}
-};
-
-/* debug pour les log */
-std::string EHexCellDirection2String(EHexCellDirection d) {
-	switch (d)
-	{
-	case NE:
-		return "NE";
-	case NW:
-		return "NW";
-	case SE:
-		return "SE";
-	case SW:
-		return "SW";
-	case E:
-		return "E";
-	case W:
-		return "W";
-	case CENTER:
-		return "CENTER";
-	default:
-		return "";
-	}
-}
-
 /* debug pour les log */
 std::string BOT_STATE_2_string(BOT_STATE s) {
 	switch (s) {
@@ -82,37 +49,6 @@ std::string BOT_STATE_2_string(BOT_STATE s) {
 		return "DEAD";
 	default:
 		return "";
-	}
-}
-
-/* debug pour les log */
-std::string EHexCellType2String(EHexCellType t) {
-	switch (t)
-	{
-	case Goal:
-		return "Goal";
-	case Forbidden:
-		return "Forbidden";
-	case Default:
-		return "Default";
-	default:
-		return " ";
-	}
-}
-
-std::string EObjectType2String(EObjectType t) {
-	switch (t)	
-	{
-	case Wall:
-		return "Wall";
-	case Window:
-		return "Window";
-	case Door:
-		return "Door";
-	case PressurePlate:
-		return "PressurePlate";
-	default:
-		return  "";
 	}
 }
 
@@ -537,35 +473,6 @@ void MyBotLogic::A_star(cell* start, cell* goal) {
 		}
 
 	}
-}
-
-EHexCellDirection GetDirectionFromAxial(const AxialCoord& from, const AxialCoord& to)
-{
-	int dq = to.q - from.q;
-	int dr = to.r - from.r;
-
-	if (dq == 0 && dr == 0)
-		return CENTER;
-
-	if (dq == -1 && dr == 0)
-		return NW;
-
-	if (dq == 1 && dr == 0)
-		return SE;
-
-	if (dq == 0 && dr == -1)
-		return W;
-
-	if (dq == 0 && dr == 1)
-		return E;
-
-	if (dq == 1 && dr == -1)
-		return SW;
-
-	if (dq == -1 && dr == 1)
-		return NE;
-
-	return CENTER;
 }
 
 EHexCellDirection InverseDirection(const EHexCellDirection from)
